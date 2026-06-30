@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scoundrel: Zero-Scroll Table</title>
+    <style>
+        :root { 
+            --felt: #133a22; 
+            --wood-trim: #3d2815;
+            --screen-matte: #0e1410; 
+            --acc: #ff4757; 
+            --txt: #f1f2f6; 
+            --pot: #2ed573; 
+            --wep: #ffa502; 
+            --neo: #00d2d3; 
+        }
+        
+        /* Force zero scrolling across the entire app window */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100vh;
+            background: var(--felt);
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.85);
+            font-family: 'Courier New', Courier, monospace; 
+            color: var(--txt);
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        body {
+            border: 16px solid var(--wood-trim);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        /* 3-Column layout using the sides of your screen */
+        .table-workspace {
+            display: grid;
+            grid-template-columns: 240px 1fr 240px;
+            gap: 15px;
+            width: 100%;
+            height: 95vh;
+            align-items: stretch;
+        }
+
+        /* Side column layout containers */
+        .side-col {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        /* Center board framing for cards and title */
+        .center-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0 10px;
+        }
+
+        h1 { 
+            color: #d4af37; 
+            margin: 0 0 15px 0; 
+            font-size: 2.2rem; 
+            text-align: center;
+            letter-spacing: 6px; 
+            text-shadow: 0 3px 6px rgba(0,0,0,0.8);
+        }
+
+        .viewport {
+            background: var(--screen-matte);
+            border: 3px solid #1a261f;
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.9);
+            border-radius: 6px;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+        
+        /* Flex box to ensure log panel expands without clipping body height */
+        .fill-view {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0; 
+        }
+
+        .dash { display: flex; flex-direction: column; gap: 8px; }
+        .box { background: rgba(0,0,0,0.5); padding: 8px; border-radius: 4px; border: 1px solid #141c16; text-align: center; }
+        .box-lbl { font-size: 0.7rem; color: #516354; font-weight: bold; letter-spacing: 1px; }
+        .val { font-size: 1.4rem; font-weight: bold; margin-top: 2px; }
+        
+        /* Center grid card alignment spacing */
+        .grid { 
+            display: grid; 
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 10px; 
+            margin: 15px 0;
+            width: 100%;
+            max-width: 550px;
+        }
+        
+        .slot { 
+            background: #ffffff; 
+            color: #111;
+            border-radius: 8px; 
+            width: 100%;
+            aspect-ratio: 2.5 / 3.7; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: space-between; 
+            cursor: pointer; 
+            transition: transform 0.2s, box-shadow 0.2s; 
+            padding: 10px; 
+            box-sizing: border-box;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.6);
+            border: 1px solid #bbb;
+        }
+        .slot.act:hover { 
+            transform: translateY(-8px) scale(1.02); 
+            box-shadow: 0 15px 25px rgba(0,0,0,0.7), 0 0 15px var(--neo);
+        }
+        .slot.emp { 
+            cursor: default; 
+            background: rgba(0,0,0,0.3); 
+            border: 2px dashed rgba(255,255,255,0.12);
+            box-shadow: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            aspect-ratio: 2.5 / 3.7; 
+            box-sizing: border-box;
+        }
+        
+        .c-top { text-align: left; font-size: 1.4rem; font-weight: bold; font-family: Arial, sans-serif; }
+        .c-mid { font-size: 2.8rem; text-align: center; margin: auto 0; line-height: 1; }
+        .c-bot { font-size: 0.7rem; text-transform: uppercase; font-weight: bold; text-align: center; background: #e0e0e0; padding: 2px 0; border-radius: 3px; color: #333; }
+        
+        .t-pot { border-left: 5px solid var(--pot); color: #c0392b; } 
+        .t-wep { border-left: 5px solid var(--wep); color: #d35400; } 
+        .t-mon { border-left: 5px solid #222; color: #2c3e50; }     
+
+        .btns { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 550px; }
+        button { 
+            width: 100%;
+            background: #19251c; 
+            color: #799680; 
+            border: 2px solid #2d4233; 
+            padding: 10px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            border-radius: 6px; 
+            font-size: 0.9rem; 
+            text-transform: uppercase;
+        }
+        button:hover:not(:disabled) { background: #273b2c; color: var(--pot); border-color: var(--pot); }
+        #rst { color: #9c7b63; border-color: #543f30; }
+        #rst:hover { background: #443124; color: var(--wep); border-color: var(--wep); }
+        button:disabled { border-color: #1a241c; color: #333; cursor: not-allowed; background: rgba(0,0,0,0.2); }
+        
+        .scr-title { font-weight: bold; color: #516354; margin-bottom: 6px; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; }
+        #log { 
+            flex-grow: 1;
+            overflow-y: auto; 
+            text-align: left; 
+            font-size: 0.8rem; 
+            color: #5cd670; 
+            line-height: 1.4;
+            background: rgba(0,0,0,0.5);
+            padding: 6px;
+            border-radius: 4px;
+            min-height: 0;
+        }
+        .s-lst { flex-grow: 1; overflow-y: auto; font-size: 0.8rem; padding-left: 20px; margin: 0; color: #73a37d; min-height: 0; }
+        .s-lst li { margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="table-workspace">
+        
+        <!-- LEFT COLUMN: STATUS & RADAR DATA -->
+        <div class="side-col">
+            <div class="viewport">
+                <div class="scr-title" style="text-align: center; margin-bottom: 10px;">📊 Match Dashboard</div>
+                <div class="dash">
+                    <div class="box"><div class="box-lbl">VITALITY</div><div id="hp" class="val" style="color:var(--pot)">20</div></div>
+                    <div class="box"><div class="box-lbl">WEAPON GRID</div><div id="wep" class="val" style="color:var(--wep)">None</div></div>
+                    <div class="box"><div class="box-lbl">DUNGEON DECK</div><div id="deck" class="val" style="color:#7f8c8d">44</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CENTER COLUMN: FIELD CARDS & CONTROLS -->
+        <div class="center-col">
+            <h1>SCOUNDREL</h1>
+            <div class="grid" id="room"></div>
+            <div class="btns">
+                <button id="flee" onclick="flee()">🏃‍♂️ Flee Room</button>
+                <button id="rst" onclick="init()">🔄 Restart Match</button>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: CHRONICLES & LOG LEDGERS -->
+        <div class="side-col">
+            <div class="viewport fill-view">
+                <div class="scr-title">📟 Live Combat Feed</div>
+                <div id="log"></div>
+            </div>
+            <div class="viewport fill-view">
+                <div class="scr-title" style="text-align: center;">💾 Score Ledger</div>
+                <ol class="s-lst" id="scores"></ol>
+            </div>
+        </div>
+
+    </div>
+    <script>
+        let d = [], r = [null,null,null,null], hp = 20, w = null, canF = true, lastF = false, active = false, potDrank = false;
+        let scoreLog = JSON.parse(localStorage.getItem('sc_table_scores_v5')) || [];
+        
+        // Fixed Engine: Stores message data instead of appending infinite text elements
+        let feedMessages = [];
+
+        function log(m) { 
+            const b = document.getElementById('log'); 
+            
+            // Add newest message to our tracking array
+            feedMessages.push(`[FEED]: ${m}`);
+            
+            // Strictly clip the array data to the 3 most recent entries
+            if (feedMessages.length > 3) {
+                feedMessages.shift();
+            }
+            
+            // Re-render the container using your requested color-coded age tracking rules
+            b.innerHTML = '';
+            feedMessages.forEach((msg, index) => {
+                const line = document.createElement('div');
+                line.innerText = msg;
+                
+                // Color formatting based on the item's age/position in our 3-slot array
+                if (feedMessages.length === 3) {
+                    if (index === 2) line.style.color = '#2ed573'; // Newest (Green)
+                    if (index === 1) line.style.color = '#ffa502'; // Second oldest (Yellow)
+                    if (index === 0) line.style.color = '#ff4757'; // Oldest (Red)
+                } else if (feedMessages.length === 2) {
+                    if (index === 1) line.style.color = '#2ed573'; // Newest (Green)
+                    if (index === 0) line.style.color = '#ffa502'; // Oldest (Yellow)
+                } else {
+                    line.style.color = '#2ed573'; // Only one message exists (Green)
+                }
+                
+                b.appendChild(line);
+            });
+            
+            b.scrollTop = b.scrollHeight; 
+        }
+
+        function init() {
+            hp = 20; w = null; canF = true; lastF = false; active = true; potDrank = false; r = [null,null,null,null];
+            feedMessages = []; // Flush memory blocks
+            document.getElementById('log').innerHTML = ''; d = [];
+            const suits = ['♠', '♣', '♦', '♥'];
+            suits.forEach(s => {
+                const isM = (s === '♠' || s === '♣');
+                for (let v = 2; v <= 10; v++) { d.push({ s, v, t: s==='♥'?'pot':(s==='♦'?'wep':'mon') }); }
+                if (isM) {
+                    d.push({ s, v: 11, t: 'mon', l: 'J' });
+                    d.push({ s, v: 12, t: 'mon', l: 'Q' });
+                    d.push({ s, v: 13, t: 'mon', l: 'K' });
+                    d.push({ s, v: 14, t: 'mon', l: 'A' });
+                }
+            });
+            for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+            deal(); update(); log("Dungeon reset. New run generated.");
+        }
+
+        function deal() { 
+            for (let i = 0; i < 4; i++) { if (r[i] === null && d.length > 0) r[i] = d.pop(); } 
+            canF = !lastF; lastF = false; potDrank = false; 
+        }
+
+        function clickCard(i) {
+            if (!active || !r[i]) return; const c = r[i];
+            r[i] = null;
+            
+            if (c.t === 'pot') { 
+                if (potDrank) {
+                    log(`Drank secondary Potion (${c.v}♥). Effect blocked: +0 HP recovered.`);
+                } else {
+                    let o = hp; hp = Math.min(20, hp + c.v); potDrank = true; 
+                    log(`Drank primary Potion (+${hp - o} HP). Slot locked.`); 
+                }
+            }
+            else if (c.t === 'wep') { w = { v: c.v, m: null }; log(`Equipped Sword Grid (${c.v} ATK).`); }
+            else if (c.t === 'mon') {
+                let dmg = c.v;
+                if (w) {
+                    if (w.m === null || c.v < w.m) { dmg = Math.max(0, c.v - w.v); w.m = c.v; log(`Slayed Monster ${c.l||c.v}${c.s} with Weapon. Took ${dmg} DMG.`); }
+                    else { log(`Weapon constraint broken! Overpowered by ${c.l||c.v}${c.s}. Suffered full ${dmg} raw DMG.`); }
+                } else { log(`Fought Monster ${c.l||c.v}${c.s} barehanded. Took ${dmg} DMG.`); }
+                hp -= dmg;
+            }
+
+            if (hp <= 0) { hp = 0; active = false; log("❌ DEFEATED. Vital signs lost."); recordScore(0, false); }
+            
+            let rem = r.filter(x => x !== null).length;
+            if (rem <= 1 && d.length > 0) deal();
+            else if (rem === 0 && d.length === 0 && hp > 0) { active = false; log(`👑 VICTORY! Dungeon Exhausted. Score: ${hp}`); recordScore(hp, true); }
+            update();
+        }
+
+        function flee() {
+            if (!active || !canF) return; let rem = r.filter(x => x !== null); r = [null,null,null,null];
+            d = rem.concat(d); lastF = true; deal(); update(); log("🏃‍♂️ Fled the room layout. Hazard shifted to deck bottom.");
+        }
+
+        function recordScore(points, won) {
+            const entry = `${won ? '👑 WIN' : '💀 LOSS'} -> Score: ${points} HP (${new Date().toLocaleDateString()})`;
+            scoreLog.unshift(entry); if (scoreLog.length > 10) scoreLog.pop();
+            localStorage.setItem('sc_table_scores_v5', JSON.stringify(scoreLog));
+            renderScores();
+        }
+
+        function renderScores() {
+            const list = document.getElementById('scores'); list.innerHTML = '';
+            scoreLog.forEach(s => { const li = document.createElement('li'); li.innerText = s; list.appendChild(li); });
+        }
+
+        function update() {
+            document.getElementById('hp').innerText = hp; document.getElementById('deck').innerText = d.length;
+            document.getElementById('wep').innerText = w ? `${w.v}♦` + (w.m ? ` (<${w.m})` : ' (F)') : 'None';
+            document.getElementById('flee').disabled = !canF || !active;
+            const container = document.getElementById('room'); container.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                const c = r[i]; const s = document.createElement('div');
+                if (c) {
+                    let disp = c.l || c.v;
+                    s.className = `slot act t-${c.t}`; 
+                    s.innerHTML = `
+                        <div class="c-top">${disp}</div>
+                        <div class="c-mid">${c.s}</div>
+                        <div class="c-bot">${c.t === 'pot' ? 'potion' : (c.t === 'wep' ? 'weapon' : 'monster')}</div>
+                    `;
+                    s.onclick = () => clickCard(i);
+                } else { s.className = 'slot emp'; s.innerHTML = '<span style="color:rgba(255,255,255,0.15); font-size:1.8rem;">✘</span>'; }
+                container.appendChild(s);
+            }
+        }
+        window.onload = () => { init(); renderScores(); };
+    </script>
+</body>
+</html>
